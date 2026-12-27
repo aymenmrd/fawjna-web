@@ -1,0 +1,11 @@
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.db
+.env
+.env.*
+!.env.example
+fawjna-*-backup.json
+node_modules/
+playwright-report/
+__pycache__/

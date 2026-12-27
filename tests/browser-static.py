@@ -1,0 +1,45 @@
+import os
+from playwright.sync_api import sync_playwright,expect
+from datetime import datetime
+with sync_playwright() as p:
+ b=p.chromium.launch(executable_path=os.getenv('CHROMIUM_EXEC'),args=['--no-sandbox'])
+ for width in (360,1280):
+  c=b.new_context(viewport=dict(width=width,height=900))
+  page=c.new_page();errors=[];page.on('pageerror',lambda err:errors.append(str(err)))
+  page.goto('http://127.0.0.1:8762')
+  expect(page.get_by_role('heading',name='أفواجك، حضورك ودفعاتك في جيبك.')).to_be_visible()
+  assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+  page.screenshot(path=f'/tmp/fawjna-home-{width}.png')
+  page.get_by_role('button',name='جرّب بفوج وهمي').click()
+  expect(page.get_by_role('heading',name='اليوم',exact=True)).to_be_visible()
+  assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+  page.screenshot(path=f'/tmp/fawjna-today-{width}.png')
+  page.get_by_role('button',name='التلاميذ',exact=True).click()
+  page.locator('#q').fill('مريم')
+  expect(page.locator('.srow:visible')).to_have_count(1)
+  page.get_by_role('button',name='مريم (وهمي)',exact=True).click()
+  expect(page.get_by_role('heading',name='مريم (وهمي)')).to_be_visible()
+  expect(page.locator('#profile')).to_contain_text('1')
+  page.get_by_role('button',name='الدفعات',exact=True).click()
+  page.locator('#pf select[name=studentId]').select_option('d2')
+  page.locator('#pf input').fill('1000')
+  page.locator('#pf button').click()
+  expect(page.get_by_role('status')).to_have_text('تم تسجيل الدفعة')
+  assert page.locator('.stats').inner_text().replace('\u202f','').replace('\xa0','').replace('\n',' ').count('6000')+page.locator('.stats').inner_text().count('6 000')>=1
+  page.get_by_role('button',name='الغياب',exact=True).click()
+  page.locator('#af button').click()
+  expect(page.get_by_role('status')).to_contain_text('لم تُرسل')
+  assert len(c.pages)==1 and page.evaluate('localStorage.length')==0
+  page.get_by_role('button',name='خروج من الديمو').click()
+  expect(page.get_by_role('button',name='جرّب بفوج وهمي')).to_be_visible()
+  assert not errors,errors
+  c.close()
+ print('PASS: mobile + desktop, landing, demo, search, profile, payment, absence, no persistence or WhatsApp')
+ c=b.new_context();page=c.new_page()
+ page.goto('http://127.0.0.1:8762')
+ page.evaluate("""() => {let n=new Date(),old=new Date(n.getFullYear(),n.getMonth()-1,15).getTime();localStorage.setItem('fawjna_session',JSON.stringify('t')); localStorage.setItem('fawjna_teachers',JSON.stringify([{id:'t',firstName:'اختبار',trialEnds:Date.now()+86400000,data:{groups:[{id:'g',fee:2000,name:'رياضيات'}],students:[{id:'s',groupId:'g',name:'تلميذ وهمي'}],payments:[{id:'p',studentId:'s',amount:2000,at:old}],absences:[]}}]))}""")
+ page.reload()
+ expect(page.locator('.stat').nth(1)).to_contain_text('0 دج')
+ assert '2000' in ''.join(ch for ch in page.locator('.stat').nth(2).inner_text() if ch.isdigit())
+ print('PASS: last month’s payment does not clear this month’s balance')
+ b.close()
