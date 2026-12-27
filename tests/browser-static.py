@@ -23,12 +23,12 @@ with sync_playwright() as p:
   page.get_by_role('button',name='الدفعات',exact=True).click()
   page.locator('#pf select[name=studentId]').select_option('d2')
   page.locator('#pf input').fill('1000')
-  page.locator('#pf button').click()
-  expect(page.get_by_role('status')).to_have_text('تم تسجيل الدفعة')
+  page.locator('#pf').get_by_role('button',name='تسجيل',exact=True).click()
+  expect(page.locator('#toast')).to_have_text('تم تسجيل الدفعة')
   assert page.locator('.stats').inner_text().replace('\u202f','').replace('\xa0','').replace('\n',' ').count('6000')+page.locator('.stats').inner_text().count('6 000')>=1
   page.get_by_role('button',name='الغياب',exact=True).click()
   page.locator('#af button').click()
-  expect(page.get_by_role('status')).to_contain_text('لم تُرسل')
+  expect(page.locator('#toast')).to_contain_text('لم تُرسل')
   assert len(c.pages)==1 and page.evaluate('localStorage.length')==0
   page.get_by_role('button',name='خروج من الديمو').click()
   expect(page.get_by_role('button',name='جرّب بفوج وهمي')).to_be_visible()

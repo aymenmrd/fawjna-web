@@ -21,7 +21,7 @@ function data(){ const t = me(); t.data ??= {groups:[],students:[],payments:[],a
 function trialLeft(t){ return Math.ceil((t.trialEnds - Date.now()) / 86400000); }
 function readOnlyReason(t){
  if(demo)return "";
- if(CFG.serverMode&&cloudFailure)return "المزامنة توقفت. يمكنك الاطلاع والتصدير، لكن آخر تعديل قد لا يكون محفوظًا. صدّر نسخة قبل إعادة التحميل.";
+ if(CFG.serverMode&&cloudFailure)return "المزامنة توقفت. يمكنك الاطلاع والتصدير، لكن آخر تعديل قد لا يكون محفوظًا. نزّل نسخة JSON قبل إعادة التحميل.";
  if(t.archived)return "الحساب مؤرشف. تبقى القراءة والتصدير متاحين؛ التعديل موقوف حتى إلغاء الأرشفة أو تفعيل الاشتراك.";
  if(trialLeft(t)<=0&&!(t.subscriptionUntil>Date.now()))return t.subscriptionUntil?"انتهى الاشتراك. يمكنك الاطلاع والتصدير؛ بياناتك محفوظة.":"انتهت التجربة المجانية. يمكنك الاطلاع والتصدير؛ بياناتك محفوظة.";
  return "";
@@ -94,13 +94,13 @@ function viewRegister(){
   renderNav();
   $("#app").innerHTML = `<div class="card" style="max-width:480px;margin:auto"><h3>${CFG.serverMode?"إنشاء حساب أستاذ":"إنشاء حساب محلي للتجربة"}</h3><p class="notice">${CFG.serverMode?"بيئة تجريبية خادمية. استعمل بيانات وهمية إلى أن تُفعّل الخصوصية والتحقق من الإيميل.":"استعمل بيانات وهمية فقط. الحساب لا يتزامن بين الأجهزة."}</p>
   <form id="f">
-    <label>الاسم</label><input name="firstName" required>
-    <label>اللقب</label><input name="lastName" required>
-    <label>الإيميل</label><input name="email" type="email" dir="ltr" autocomplete="email" required>
-    <label>رقم الهاتف</label><input name="phone" type="tel" dir="ltr" autocomplete="tel" required placeholder="05xxxxxxxx">
+    <label for="registerName">الاسم</label><input id="registerName" name="firstName" required autocomplete="given-name">
+    <label for="registerLast">اللقب</label><input id="registerLast" name="lastName" required autocomplete="family-name">
+    <label for="authEmail">الإيميل</label><input id="authEmail" name="email" type="email" dir="ltr" autocomplete="email" required>
+    <label for="registerPhone">رقم الهاتف</label><input id="registerPhone" name="phone" type="tel" dir="ltr" autocomplete="tel" required placeholder="05xxxxxxxx">
     <label>الولاية (اختياري)</label><input name="wilaya">
     <label>المادة</label><input name="subject">
-    <label>كلمة السر</label><input name="password" type="password" required minlength="${CFG.serverMode?12:6}">
+    <label for="registerPassword">كلمة السر (${CFG.serverMode?12:6} حرفًا على الأقل)</label><input id="registerPassword" name="password" type="password" required minlength="${CFG.serverMode?12:6}" autocomplete="new-password">
     ${FawjnaRelease.legal()}<label style="font-weight:400"><input type="checkbox" name="consent" required style="width:auto"> أوافق على شروط الاستعمال وسياسة الخصوصية.</label>
     <label style="font-weight:400;display:block;margin:8px 0"><input type="checkbox" name="marketing" style="width:auto"> أوافق على تلقي عروض منتجات فوجنا الأخرى (اختياري).</label>
     <p id="authFeedback" role="status"></p><button type="submit" style="width:100%">ابدأ التجربة المجانية</button>
@@ -123,7 +123,7 @@ function viewRegister(){
 function viewLogin(){
   renderNav();
   $("#app").innerHTML = `<div class="card" style="max-width:420px;margin:auto"><h3>دخول الأستاذ</h3><p>${CFG.serverMode?"افتح حسابك من أي جهاز على هذه النسخة الخادمية.":"للحسابات التجريبية المحفوظة في هذا المتصفح."}</p>
-  <div class="actions" style="margin:12px 0"><button class="secondary" data-action="register">${CFG.serverMode?"أنشئ حسابًا":"أنشئ حساب اختبار محلي"}</button></div><form id="f"><label>الإيميل</label><input name="email" type="email" dir="ltr" autocomplete="email" required>
+  <div class="actions" style="margin:12px 0"><button class="secondary" data-action="register">${CFG.serverMode?"أنشئ حسابًا":"أنشئ حساب اختبار محلي"}</button></div><form id="f"><label for="authEmail">الإيميل</label><input id="authEmail" name="email" type="email" dir="ltr" autocomplete="email" required>
   <label>كلمة السر</label><input name="password" type="password" required>
   <p id="authFeedback" role="status"></p><button type="submit" style="width:100%">دخول</button></form>${CFG.mailEnabled?'<button class="secondary" data-action="forgot">نسيت كلمة السر</button>':""}</div>`;
   $("#f").onsubmit = async e => {
@@ -187,7 +187,7 @@ function viewDashboard(tab){
     ${ro?"":!d.students.some(s=>!s.waiting&&!s.inactive)?`<p class="empty">أضف تلميذًا نشطًا قبل تسجيل دفعة.</p>`:`<form id="pf" class="card"><h3>تسجيل دفعة</h3>
       <label>التلميذ</label><select name="studentId">${d.students.filter(s=>!s.waiting&&!s.inactive).map(s=>`<option value="${esc(s.id)}">${esc(s.name)} · ${esc(d.groups.find(g=>g.id===s.groupId)?.name||"")}</option>`).join("")}</select>
       <label for="paymentPeriod">تُحسب على</label><select id="paymentPeriod" name="period"><option value="${m}">الشهر الحالي</option>${B.otherPeriods(d,m).map(q=>`<option value="${esc(q)}">متأخرات ${esc(q)}</option>`).join("")}</select>
-      <label>المبلغ (دج)</label><input name="amount" type="number" min="0.01" max="100000000" step="0.01" required>
+      <p id="paymentRemaining" role="status"></p><button id="fillFullPayment" type="button" class="secondary">المبلغ كاملًا</button><label for="paymentAmount">المبلغ (دج)</label><input id="paymentAmount" name="amount" type="number" min="0.01" max="100000000" step="0.01" required>
       <button>تسجيل</button></form>`}
     <table style="margin-top:16px"><tr><th>التاريخ</th><th>التلميذ</th><th>المبلغ</th><th>الإجراء</th></tr>
     ${[...d.payments].reverse().map(p=>{const cancelled=d.payments.some(x=>x.reverses===p.id);return `<tr><td>${new Date(p.at).toLocaleDateString("fr-DZ")}</td>
@@ -207,9 +207,9 @@ function viewDashboard(tab){
   if (tab === "account") body = demo ? `<div class="card"><h3>حساب تجريبي</h3><p>الاشتراك والتصدير غير متاحين في الديمو.</p></div>` : `<div class="card"><h3>حسابي</h3>
     <p>${esc(t.firstName)} ${esc(t.lastName)} — ${esc(t.email)} — ${esc(t.wilaya)}</p>
     <p>${t.subscriptionUntil > Date.now() ? "مفعّل حتى " + new Date(t.subscriptionUntil).toLocaleDateString("fr-DZ")
-      : trialLeft(t) > 0 ? `التجربة المجانية: بقي ${trialLeft(t)} يوم` : "انتهت التجربة — الحساب للقراءة والتصدير فقط، وبياناتك محفوظة."}</p>
+      : trialLeft(t) > 0 ? `التجربة المجانية: بقي ${trialLeft(t)} يوم` : (t.subscriptionUntil?"انتهى الاشتراك":"انتهت التجربة") + " — الحساب للقراءة والتصدير فقط، وبياناتك محفوظة."}</p>
     ${t.trialNotice===5||t.trialNotice===7?`<p class="notice">${t.trialNotice===5?"أنت في اليوم الخامس من التجربة. راجع الاشتراك إذا أردت الاستمرار.":"هذا آخر يوم من التجربة المجانية."}</p>`:""}<p>الاشتراك: ${fmt(CFG.pricing.monthlyDZD)}/شهر أو ${fmt(CFG.pricing.yearlyDZD)}/سنة عبر ${esc(CFG.payment.method)}${t.paymentRIP ? " — RIP: " + esc(t.paymentRIP.trim()) + ' <button type="button" class="secondary" id="copyRip">نسخ RIP</button>' : ""}، ${CFG.serverMode&&CFG.billingReview?"ابعث رقم العملية للمراجعة.":"الدفع غير متاح في هذه النسخة."}</p>
-    <button class="secondary" data-action="students-csv">تصدير التلاميذ CSV</button> <button class="secondary" data-action="export">نسخة JSON</button> ${CFG.serverMode?'<a href="/api/export.xlsx">تصدير البيانات إلى Excel</a>':""}</div>
+    <button class="secondary" data-action="students-csv">تصدير التلاميذ CSV</button> <button class="secondary" data-action="export">نسخة JSON</button> ${CFG.serverMode?(cloudFailure?'<p>تصدير Excel متوقف حتى ترجع المزامنة؛ نزّل نسخة JSON للاحتفاظ بالتعديلات المحلية.</p>':'<a href="/api/export.xlsx">تصدير البيانات إلى Excel</a>'):""}</div>
     ${CFG.serverMode?`<section class="card" style="margin-top:12px"><h3>خيارات الحساب</h3><label><input id="marketingSetting" type="checkbox" ${t.marketingConsent?"checked":""}> أقبل عروض فوجنا (اختياري)</label>
     ${FawjnaRelease.reviewSection()} ${CFG.billingReview?`<p>${t.proof&&!t.proof.reviewed?"التحويل قيد التحقق":t.proof?.decision==="rejected"?"التحويل مرفوض: "+esc(t.proof.reason):t.proof?.decision==="approved"?"تم قبول آخر تحويل":"أرسل رقم عملية تحويل مؤكدة فقط."}</p><form id="proofForm"><label for="proofPlan">الباقة</label><select id="proofPlan" name="plan"><option value="month">شهرية</option><option value="year">سنوية</option></select><label for="proofRef">رقم العملية</label><input id="proofRef" name="reference" required minlength="6" maxlength="48"><button>إرسال للتحقق</button></form>`:""}</section>`:""}`;
   $("#app").innerHTML = `
@@ -251,6 +251,12 @@ function viewDashboard(tab){
   bind("#sf", fd => { const g=d.groups.find(x=>x.id===fd.get("groupId")),name=fd.get("name").trim();if(!g||!name)return;
     const rawPhone=(fd.get("parentPhone")||"").trim(),phone=guardianPhone(rawPhone);if(rawPhone&&!phone)return notice("اكتب رقم هاتف جزائري محمول صالح للولي، أو اترك الحقل فارغًا.");
     const row=FawjnaDaily.add(d,g,name,uid);if(!row)return;row.parentPhone=phone||"";row.family=fd.get("family").trim();row.joinedDate=fd.get("joinedDate");row.joinedAt=Date.parse(row.joinedDate+"T00:00:00+01:00");row.firstMonthPolicy=fd.get("firstMonthPolicy");row.feeAtJoin=g.fee;save(); viewDashboard("students"); notice(row.waiting?"الفوج ممتلئ، أضيف التلميذ إلى الانتظار":"تمت إضافة التلميذ"); });
+  const paymentForm=$("#pf");
+  if(paymentForm){
+   const balance=()=>{const period=$("#paymentPeriod").value,id=paymentForm.elements.studentId.value,old=B.closed(d,period);return old?B.outstanding(d,old,old.students.find(s=>s.id===id)):ledger.students.find(s=>s.id===id)?.balance||0;};
+   const recalcPayment=()=>{const left=balance();$("#paymentRemaining").textContent="المتبقي لهذه الفترة: "+fmt(left);$("#fillFullPayment").disabled=left<=0;};
+   paymentForm.elements.studentId.onchange=recalcPayment;$("#paymentPeriod").onchange=recalcPayment;$("#fillFullPayment").onclick=()=>{$("#paymentAmount").value=balance();$("#paymentAmount").focus();};recalcPayment();
+  }
   bind("#pf", fd => { const studentId=fd.get("studentId"),amount=B.money(fd.get("amount"));if(!amount||!d.students.some(s=>s.id===studentId&&!s.waiting&&!s.inactive))return;
     const period=fd.get("period"),report=B.closed(d,period);
     if(period!==m){const line=report?.students.find(s=>s.id===studentId);if(!line||amount>B.outstanding(d,report,line))return notice("راجع المبلغ المتبقي لهذا التلميذ في الشهر المختار");}
@@ -270,7 +276,7 @@ function viewDashboard(tab){
   $("#app").querySelectorAll(".undo-daily-absence").forEach(btn=>btn.onclick=()=>{
    if(readOnly(me()))return;
    const i=d.absences.findIndex(a=>a.id===btn.dataset.id);
-   if(i<0||B.closed(d,B.month(d.absences[i].at)))return;
+   if(i<0||B.closed(d,B.month(d.absences[i].at))||!confirm("إلغاء الغياب اليومي المحدد؟"))return;
    d.absences.splice(i,1);save();viewDashboard("absences");notice("أُلغي الغياب اليومي.");
   });
   wireWorkflows(tab,d,ro);
