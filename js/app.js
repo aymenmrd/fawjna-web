@@ -56,6 +56,7 @@ function dashboardToday(d){
  const agenda=FawjnaDaily.agenda(d);
  return `<div class="grid">
  <section class="card"><span class="step">الجدول</span><h3>حصص اليوم</h3>${agenda.length?agenda.map(({g,slot,time})=>`<div class="control-row attendance-row"><div><strong>${esc(g.name)}</strong><p>${esc(slot)}</p></div><button class="agenda-start" data-group="${esc(g.id)}" data-time="${esc(time||"")}">افتح النداء</button></div>`).join(""):`<p>لا توجد حصة مجدولة اليوم. أضف أوقات الحصص من صفحة الأفواج.</p><button class="secondary" style="margin-top:12px" data-action="tab-groups">فتح الأفواج</button>`}</section>
+ ${demo?`<section class="card demo-quick"><span class="step">جرّب بنفسك</span><h3>كيفاش تتبدّل المستحقات بعد دفعة؟</h3><p>هذه دفعة وهمية، ماشي تحويل أموال.</p><button type="button" id="demoPracticePay" data-action="demo-pay" ${d.payments.some(p=>p.id==="demo-practice-payment")?"disabled":""}>سجّل دفعة وهمية بـ1 000 دج</button>${d.payments.some(p=>p.id==="demo-practice-payment")?`<p role="status">تسجّلت الدفعة في العرض فقط. المتبقي: ${fmt(FawjnaBooks.ledger(d,FawjnaBooks.month(Date.now())).balance)}.</p>`:""}</section>`:""}
  <section class="card"><span class="step">المتابعة اليومية</span><h3>سجّل الغياب أو الدفعة</h3><div class="actions"><button data-action="tab-absences">سجّل الحضور</button><button class="secondary" data-action="tab-payments">سجّل دفعة</button></div></section></div>`;
 }
 function renderNav(){const t=me();$("#nav").innerHTML=demo?'<button class="secondary" data-action="logout">خروج من الديمو</button>':t?'<span class="who">'+esc(t.firstName)+'</span> <button class="secondary" data-action="logout">خروج</button>':'<button class="ghost" data-action="login">دخول</button> <button data-action="demo">جرّب الآن</button>';}
@@ -64,7 +65,7 @@ function viewHome(){
  $("#app").innerHTML=`
  <section class="hero"><div><span class="tag">مكتب رقمي لأساتذة الدعم</span><h1>فوجنا… أفواجك كاملة في جيبك</h1><p>اعرف في لحظة شكون خلّص، شكون غاب، وواش بقالك تحصّل. واجهة عربية مريحة من الهاتف.</p>
  <div class="actions"><button id="landing-start" class="primary" data-action="start">ابدأ الآن — 7 أيام</button><button class="secondary" data-action="demo">جرّب بفوج وهمي</button></div>
- <small>الديمو بلا حساب، وما يحفظش ولا يرسل بيانات.</small></div>
+ <div class="offer-note"><p><strong>الفوج الوهمي:</strong> بلا حساب. ما يحفظش وما يرسلش بيانات.</p><p><strong>تجربة الحساب:</strong> 7 أيام بلا بطاقة، ثم <bdi>1 000</bdi> دج شهريًا أو <bdi>10 000</bdi> دج سنويًا. بلا اشتراك، تبقى بياناتك متاحة للقراءة والتصدير.</p></div></div>
  <div class="preview" aria-label="مثال من لوحة الأستاذ"><div class="kicker">معاينة ببيانات وهمية</div><h3>رياضيات · الرابعة متوسط</h3>
  <div class="preview-row"><p>التلاميذ</p><strong>5 تلاميذ</strong></div><div class="preview-row"><p>المقبوض هذا الشهر</p><strong>5,000 دج</strong></div>
  <div class="preview-row"><p>المتبقي تقديريًا</p><strong>5,000 دج</strong></div><div class="progress" aria-label="نصف المبلغ محصّل"><span style="width:50%"></span></div></div></section>
@@ -72,7 +73,7 @@ function viewHome(){
  <article class="card"><span class="step">01 · نظّم</span><h3>فوج في دقيقة</h3><p>اسم الفوج، التوقيت والسعر، وبعدها أضف التلاميذ بالاسم.</p></article>
  <article class="card"><span class="step">02 · تابع</span><h3>الحضور والدفعات</h3><p>سجّل الدفعات والغياب، وافتح سجل أي تلميذ من البحث.</p></article>
  <article class="card"><span class="step">03 · تواصل</span><h3>رسالة للولي</h3><p>فوجنا يجهّز نص الغياب، وأنت تراجع الرسالة وترسلها من واتساب.</p></article></div></section>
- <section class="section"><h2>وش نزيدو من الموقع الحالي؟</h2>
+ <section class="section"><h2>أدوات تسيير أفواج الدعم</h2>
  <p style="margin-bottom:12px">الدفتر والمقاعد والخصومات والدورات متاحة للتجربة. الإرسال للولي يبقى يدويًا.</p>
  <div class="grid"><article class="card"><span class="step">الدفتر المالي</span><h3>الشهر الجاي وإغلاق الشهر</h3><p>توقّع التحصيل منفصل عن المقبوض والمتأخرات والمصاريف. عند الإغلاق، نحفظ التقرير ونرحّل المتأخرات بلا ما نمسحو سجل الدفعات.</p></article>
  <article class="card"><span class="step">تنظيم الأفواج</span><h3>المقاعد وقائمة الانتظار</h3><p>سعة لكل فوج، وقائمة انتظار تتحرّك كي يفرغ مكان.</p></article>
@@ -88,8 +89,8 @@ function viewRegister(){
   <form id="f">
     <label>الاسم</label><input name="firstName" required>
     <label>اللقب</label><input name="lastName" required>
-    <label>الإيميل</label><input name="email" type="email" required>
-    <label>رقم الهاتف</label><input name="phone" type="tel" autocomplete="tel" required placeholder="05xxxxxxxx">
+    <label>الإيميل</label><input name="email" type="email" dir="ltr" autocomplete="email" required>
+    <label>رقم الهاتف</label><input name="phone" type="tel" dir="ltr" autocomplete="tel" required placeholder="05xxxxxxxx">
     <label>الولاية (اختياري)</label><input name="wilaya">
     <label>المادة</label><input name="subject">
     <label>كلمة السر</label><input name="password" type="password" required minlength="${CFG.serverMode?12:6}">
@@ -115,7 +116,7 @@ function viewRegister(){
 function viewLogin(){
   renderNav();
   $("#app").innerHTML = `<div class="card" style="max-width:420px;margin:auto"><h3>دخول الأستاذ</h3><p>${CFG.serverMode?"افتح حسابك من أي جهاز على هذه النسخة الخادمية.":"للحسابات التجريبية المحفوظة في هذا المتصفح."}</p>
-  <div class="actions" style="margin:12px 0"><button class="secondary" data-action="register">${CFG.serverMode?"أنشئ حسابًا":"أنشئ حساب اختبار محلي"}</button></div><form id="f"><label>الإيميل</label><input name="email" type="email" required>
+  <div class="actions" style="margin:12px 0"><button class="secondary" data-action="register">${CFG.serverMode?"أنشئ حسابًا":"أنشئ حساب اختبار محلي"}</button></div><form id="f"><label>الإيميل</label><input name="email" type="email" dir="ltr" autocomplete="email" required>
   <label>كلمة السر</label><input name="password" type="password" required>
   <p id="authFeedback" role="status"></p><button type="submit" style="width:100%">دخول</button></form>${CFG.mailEnabled?'<button class="secondary" data-action="forgot">نسيت كلمة السر</button>':""}</div>`;
   $("#f").onsubmit = async e => {
@@ -164,7 +165,7 @@ function viewDashboard(tab){
     ${ro?"":!d.groups.length?`<p class="empty">أضف فوجًا قبل إضافة التلميذ.</p>`:`<form id="sf" class="card"><h3>تلميذ جديد</h3>
       <label>الاسم الكامل</label><input name="name" required>
       <label>الفوج</label><select name="groupId">${d.groups.map(g=>`<option value="${g.id}">${esc(g.name)}</option>`).join("")}</select>
-      ${demo?"":`<label>هاتف الولي (اختياري)</label><input name="parentPhone" type="tel" placeholder="0550123456">`}
+      ${demo?"":`<label>هاتف الولي (اختياري)</label><input name="parentPhone" type="tel" dir="ltr" placeholder="0550123456">`}
       <label>تاريخ الالتحاق</label><input name="joinedDate" type="date" max="${FawjnaDaily.localDate()}" value="${FawjnaDaily.localDate()}" required><label>احتساب الشهر الأول</label><select name="firstMonthPolicy"><option value="full">كامل</option><option value="prorata">نسبي حسب الأيام المتبقية، مع احتساب يوم الالتحاق</option></select><label for="studentFamily">رمز العائلة (اختياري، بعد التأكد أنهم إخوة)</label><input id="studentFamily" name="family" maxlength="60">
       <button>إضافة التلميذ</button></form>`}
     ${!ro&&d.groups.length?bulkPanel(d):""}
@@ -287,7 +288,15 @@ document.addEventListener("click",e=>{
  const action=button.dataset.action;
  if(action.startsWith("tab-")){const name=action.slice(4);if(["today","groups","students","payments","absences","finance","account","owner"].includes(name))viewDashboard(name);return;}
  const leave=(mode,fn)=>CFG.serverMode&&location.pathname==="/"?location.assign("/app?mode="+mode):fn();
- const routes={login:()=>leave("login",viewLogin),register:()=>leave("register",viewRegister),demo:()=>leave("demo",startDemo),logout,start:FawjnaRelease.start,forgot:()=>FawjnaRelease.password(),export:FawjnaRelease.exportData,"students-csv":exportCSV};
+ const practice=()=>{
+  if(!demo)return;
+  const d=data(),period=FawjnaBooks.month(Date.now()),student=d.students.find(s=>s.id==="d2");if(!student||d.payments.some(p=>p.id==="demo-practice-payment"))return;
+  const balance=FawjnaBooks.ledger(d,period).students.find(s=>s.id===student.id)?.balance||0;
+  if(balance<1000){notice("المتبقي في هذا التسجيل أقل من مبلغ الدفعة التجريبية.");return;}
+  d.payments.push({id:"demo-practice-payment",studentId:student.id,amount:1000,at:Date.now(),period});
+  viewDashboard("today");
+ };
+ const routes={"demo-pay":practice,login:()=>leave("login",viewLogin),register:()=>leave("register",viewRegister),demo:()=>leave("demo",startDemo),logout,start:FawjnaRelease.start,forgot:()=>FawjnaRelease.password(),export:FawjnaRelease.exportData,"students-csv":exportCSV};
  routes[action]?.();
 });
 initApp();

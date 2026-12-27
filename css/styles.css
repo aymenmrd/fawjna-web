@@ -10,3 +10,11 @@ fieldset .control-row{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
 fieldset .control-row label{min-width:100px;flex:1}
 textarea{width:100%;max-width:100%;font:inherit}
 .card details{margin-block:10px}
+.offer-note{display:grid;gap:.55rem;margin-block-start:1rem}
+.hero .offer-note p{margin:0;max-width:50ch;font-size:.92rem}
+.hero .offer-note strong{color:#fff}
+.demo-label{position:sticky;top:0;z-index:2;border-color:#a8c9b7;box-shadow:0 2px 7px #092c1821}
+.demo-quick button{margin-block:12px}
+input[type=email],input[type=tel],input[type=number],input[type=time],input[name=reference]{direction:ltr;text-align:left;font-size:16px}
+.owner-row,.card a,.card h3{overflow-wrap:anywhere}
+@media(max-width:420px){.hero .actions>*{flex:1 1 100%}.hero .offer-note p{font-size:.88rem}.topbar{gap:6px}.topbar nav{gap:5px}.topbar button{font-size:.82rem}}

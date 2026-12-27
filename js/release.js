@@ -44,7 +44,7 @@ const FawjnaRelease=(()=>{
  }
  function password(token=""){
    renderNav();
-   $("#app").innerHTML=`<section class="card"><h2>${token?"عيّن كلمة سر جديدة":"استرجاع كلمة السر"}</h2><form id="recoveryForm">${token?'<label>كلمة السر الجديدة<input type="password" name="password" minlength="12" maxlength="200" autocomplete="new-password" required></label>':'<label>البريد الإلكتروني<input name="email" type="email" required></label>'}<button>متابعة</button><p id="recoveryStatus" role="status"></p></form><button type="button" class="secondary" data-action="login">رجوع إلى الدخول</button></section>`;
+   $("#app").innerHTML=`<section class="card"><h2>${token?"عيّن كلمة سر جديدة":"استرجاع كلمة السر"}</h2><form id="recoveryForm">${token?'<label>كلمة السر الجديدة<input type="password" name="password" minlength="12" maxlength="200" autocomplete="new-password" required></label>':'<label>البريد الإلكتروني<input name="email" type="email" dir="ltr" autocomplete="email" required></label>'}<button>متابعة</button><p id="recoveryStatus" role="status"></p></form><button type="button" class="secondary" data-action="login">رجوع إلى الدخول</button></section>`;
    const form=$("#recoveryForm");
    form.onsubmit=async e=>{e.preventDefault();const fd=new FormData(form),btn=form.querySelector("button");btn.disabled=true;try{
      await api(token?"password/reset":"password/request","POST",token?{token,password:fd.get("password")}:{email:fd.get("email")});
