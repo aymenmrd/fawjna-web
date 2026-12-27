@@ -52,3 +52,5 @@ FAWJNA_DB=/path/to/empty-recovery.sqlite node server/app.cjs restore-snapshot /p
 
 ## اختبارات المتصفح
 استخدم قاعدة تجريبية فارغة وPlaywright مع Chromium. اضبط `QA_ORIGIN` و`CHROMIUM_EXEC` حسب بيئتك. شغّل `tests/browser-release-demo.py` للعرض الوهمي بحجم 360px، و`tests/browser-server.py` للتسجيل على الهاتف والتأكد من المزامنة على الحاسوب. اختبار `tests/browser-owner.py` يحتاج خادم اختبار بإعدادات BaridiMob المفعلة وبيئة CLI تشير إلى قاعدة الاختبار نفسها.
+
+لفحص الإصدار كاملًا دفعة واحدة، جهّز Python Playwright وChromium ثم نفّذ `bash scripts/check-release.sh`. يستعمل المنفذين المحليين المتاحين وقاعدة مؤقتة ويسقط إعدادات الدفع والبريد والتتبع الحقيقية قبل اختبارات المتصفح. دليل العمل: [مهارة Playwright الرسمية](https://github.com/microsoft/playwright-cli/tree/e21cc1fbaaff0f57dedc4e1a07f174978f729403/skills/playwright-cli). نجاح الاختبارات المحلية ليس تحققًا من Hostinger أو DNS أو بيانات الإنتاج.

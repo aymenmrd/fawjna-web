@@ -1,5 +1,6 @@
 import os
-from datetime import date
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from playwright.sync_api import sync_playwright,expect
 url=os.environ.get("QA_ORIGIN","http://127.0.0.1:8763")
 with sync_playwright() as p:
@@ -10,8 +11,11 @@ with sync_playwright() as p:
  page.get_by_role("button",name="الأفواج",exact=True).click()
  page.locator("#gf [name=name]").fill("فيزياء وهمية")
  page.locator("#gf [name=fee]").fill("1800")
- days=["الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت","الأحد"]
- page.locator("#gf [name=schedule]").fill(days[date.today().weekday()]+" 16:00")
+ page.locator("#addSlot").click()
+ slot=page.locator("#weeklySlots>div").first
+ slot.locator("select").select_option(str((datetime.now(ZoneInfo("Africa/Algiers")).weekday()+1)%7))
+ slot.locator("input").nth(0).fill("16:00")
+ slot.locator("input").nth(1).fill("17:00")
  page.get_by_role("button",name="إضافة الفوج").click()
  page.get_by_role("button",name="التلاميذ",exact=True).click()
  page.get_by_text("إضافة تلاميذ بالجملة",exact=True).click()
@@ -27,7 +31,7 @@ with sync_playwright() as p:
  page.get_by_role("button",name="اليوم",exact=True).click()
  page.locator(".attendance-row").filter(has_text="فيزياء وهمية").get_by_role("button",name="افتح النداء").click()
  expect(page.locator("#attGroup option:checked")).to_have_text("فيزياء وهمية")
- page.get_by_role("button",name="علّم الكل حاضر").click()
+ page.locator("#attAll").click()
  expect(page.locator("#attRows select").first).to_have_value("present")
  page.locator("#attRows select").first.select_option("absent")
  page.get_by_role("button",name="حفظ نداء الحصة").click()

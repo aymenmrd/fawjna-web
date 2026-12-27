@@ -19,7 +19,14 @@ const me = () => demo || (CFG.serverMode ? cloud : teachers.find(t => t.id === s
 const save = () => { if(demo)return;if(CFG.serverMode)writeCloud();else store.set("teachers", teachers); };
 function data(){ const t = me(); t.data ??= {groups:[],students:[],payments:[],absences:[]}; return t.data; }
 function trialLeft(t){ return Math.ceil((t.trialEnds - Date.now()) / 86400000); }
-function readOnly(t){ return (!demo&&CFG.serverMode&&(cloudFailure||t.archived))||trialLeft(t) <= 0 && !(t.subscriptionUntil > Date.now()); }
+function readOnlyReason(t){
+ if(demo)return "";
+ if(CFG.serverMode&&cloudFailure)return "المزامنة توقفت. يمكنك الاطلاع والتصدير، لكن آخر تعديل قد لا يكون محفوظًا. صدّر نسخة قبل إعادة التحميل.";
+ if(t.archived)return "الحساب مؤرشف. تبقى القراءة والتصدير متاحين؛ التعديل موقوف حتى إلغاء الأرشفة أو تفعيل الاشتراك.";
+ if(trialLeft(t)<=0&&!(t.subscriptionUntil>Date.now()))return t.subscriptionUntil?"انتهى الاشتراك. يمكنك الاطلاع والتصدير؛ بياناتك محفوظة.":"انتهت التجربة المجانية. يمكنك الاطلاع والتصدير؛ بياناتك محفوظة.";
+ return "";
+}
+function readOnly(t){return Boolean(readOnlyReason(t));}
 
 let demo=null, toastTimer;
 function startDemo(){
@@ -173,7 +180,7 @@ function viewDashboard(tab){
     <table><tr><th>التلميذ</th><th>الفوج</th><th>المستحق</th><th>المدفوع</th><th>الحالة</th></tr>
     ${d.students.filter((s,i,all)=>all.findIndex(x=>FawjnaDaily.personId(x)===FawjnaDaily.personId(s))===i).map(st=>{
       const memberships=FawjnaDaily.related(d,st),fee=memberships.reduce((n,s)=>n+B.due(d,s,m),0),paid=memberships.reduce((n,s)=>n+studentPaid(d,s.id),0);
-      const cls=paid>=fee&&fee>0?"paid":paid>0?"partial":"unpaid",label=memberships.every(s=>s.waiting)?"في الانتظار":cls==="paid"?"خلّص":cls==="partial"?"جزئي":"مازال";
+      const cls=fee===0?"":paid>=fee?"paid":paid>0?"partial":"unpaid",label=memberships.every(s=>s.waiting)?"في الانتظار":fee===0?"لا مستحقات":cls==="paid"?"خلّص":cls==="partial"?"جزئي":"مازال";
       return `<tr class="srow"><td><button type="button" class="link profile-link" data-id="${esc(st.id)}">${esc(st.name)}</button></td><td>${memberships.map(s=>esc(d.groups.find(g=>g.id===s.groupId)?.name||"—")).join(" · ")}</td><td>${fmt(fee)}</td><td>${fmt(paid)}</td><td><span class="badge ${cls}">${label}</span></td></tr>`;}).join("")}
     </table><section id="profile" hidden class="card detail" aria-labelledby="profile-heading"></section>`;
   if (tab === "payments") body = `
@@ -188,12 +195,15 @@ function viewDashboard(tab){
       ${!p.reverses&&!cancelled?`<button class="link receipt-btn" data-id="${esc(p.id)}">وصل الدفع</button>`:""}
       ${!ro&&B.cancellable(d,p)?`<button class="link correct-btn" style="margin-inline-start:10px" data-id="${esc(p.id)}">تصحيح</button>`:""}</td></tr>`;}).join("")}</table><section id="paymentDetail" class="card detail" hidden></section>`;
   if (tab === "absences") body = attendancePanel(d,ro) + `
-    ${ro?"":!d.students.some(s=>!s.waiting&&!s.inactive)?`<p class="empty">أضف تلميذًا نشطًا قبل تسجيل غياب.</p>`:`<form id="af" class="card"><h3>تسجيل غياب</h3>
+    ${ro?"":!d.students.some(s=>!s.waiting&&!s.inactive)?`<p class="empty">أضف تلميذًا نشطًا قبل تسجيل غياب.</p>`:`<form id="af" class="card"><h3>غياب يومي خارج نداء الحصص</h3><p>لغياب مرتبط بموعد محدد، استعمل نداء الحصة بالأعلى.</p>
       <label>التلميذ</label><select name="studentId">${d.students.filter(s=>!s.waiting&&!s.inactive).map(s=>`<option value="${esc(s.id)}">${esc(s.name)} · ${esc(d.groups.find(g=>g.id===s.groupId)?.name||"")}</option>`).join("")}</select>
-      <button>${demo?"تسجيل غياب تجريبي":"تسجيل الغياب وفتح رسالة واتساب"}</button></form>`}
-    <table style="margin-top:16px"><tr><th>التاريخ</th><th>التلميذ</th></tr>
-    ${[...d.absences].reverse().map(a=>`<tr><td>${new Date(a.at).toLocaleString("fr-DZ")}</td>
-      <td>${esc(d.students.find(s=>s.id===a.studentId)?.name||"")}</td></tr>`).join("")}</table>`;
+      <button>${demo?"تسجيل غياب تجريبي":"تسجيل الغياب"}</button></form>`}
+    <table style="margin-top:16px"><tr><th>التاريخ</th><th>التلميذ</th><th>الإجراء</th></tr>
+    ${[...d.absences].reverse().map(a=>{const st=d.students.find(s=>s.id===a.studentId), phone=guardianPhone(st?.parentPhone);
+     const date=FawjnaBooks.dateOf(a.at), msg=encodeURIComponent(`السلام عليكم، سجّلنا غيابًا باسم ${st?.name||""} بتاريخ ${date}. يمكنكم الرد للاستفسار. — فوجنا`);
+     return `<tr><td>${esc(date)}</td><td>${esc(st?.name||"")}</td><td>
+     ${!ro&&!demo&&phone?`<a href="https://wa.me/${phone}?text=${msg}" target="_blank" rel="noopener noreferrer">فتح مسودة واتساب</a> `:""}
+     ${!ro&&!B.closed(d,date.slice(0,7))?`<button type="button" class="secondary undo-daily-absence" data-id="${esc(a.id)}">إلغاء الغياب</button>`:""}</td></tr>`;}).join("")}</table>`;
   if (tab === "account") body = demo ? `<div class="card"><h3>حساب تجريبي</h3><p>الاشتراك والتصدير غير متاحين في الديمو.</p></div>` : `<div class="card"><h3>حسابي</h3>
     <p>${esc(t.firstName)} ${esc(t.lastName)} — ${esc(t.email)} — ${esc(t.wilaya)}</p>
     <p>${t.subscriptionUntil > Date.now() ? "مفعّل حتى " + new Date(t.subscriptionUntil).toLocaleDateString("fr-DZ")
@@ -205,7 +215,7 @@ function viewDashboard(tab){
   $("#app").innerHTML = `
     ${demo?`<div class="notice demo-label"><strong>أنت في فوج وهمي</strong>التغييرات مؤقتة، لا تُحفظ ولا تُرسل.</div>`:""}
     <header class="page-head"><p class="step">مكتب الأستاذ</p><h1>${tabs.find(x=>x[0]===tab)?.[1]||"اليوم"}</h1><p>${new Date().toLocaleDateString("ar-DZ",{weekday:"long",month:"long",day:"numeric"})}</p></header>
-    ${ro?`<div class="notice">انتهت التجربة المجانية. يمكنك الاطلاع والتصدير، وبياناتك لا تُحذف.</div>`:""}
+    ${ro?`<div class="notice" id="readOnlyNotice">${esc(readOnlyReason(t))}</div>`:""}
     <div class="stats">
       <div class="stat">مستحقات الشهر التقديرية<b>${fmt(expected)}</b></div>
       <div class="stat">المقبوض هذا الشهر<b>${fmt(collected)}</b></div>
@@ -239,24 +249,29 @@ function viewDashboard(tab){
     save();viewDashboard("groups");notice(s.name+" انتقل من الانتظار إلى المسجّلين");
   });
   bind("#sf", fd => { const g=d.groups.find(x=>x.id===fd.get("groupId")),name=fd.get("name").trim();if(!g||!name)return;
-    const row=FawjnaDaily.add(d,g,name,uid);if(!row)return;row.parentPhone=fd.get("parentPhone")||"";row.family=fd.get("family").trim();row.joinedDate=fd.get("joinedDate");row.joinedAt=Date.parse(row.joinedDate+"T00:00:00+01:00");row.firstMonthPolicy=fd.get("firstMonthPolicy");row.feeAtJoin=g.fee;save(); viewDashboard("students"); notice(row.waiting?"الفوج ممتلئ، أضيف التلميذ إلى الانتظار":"تمت إضافة التلميذ"); });
+    const rawPhone=(fd.get("parentPhone")||"").trim(),phone=guardianPhone(rawPhone);if(rawPhone&&!phone)return notice("اكتب رقم هاتف جزائري محمول صالح للولي، أو اترك الحقل فارغًا.");
+    const row=FawjnaDaily.add(d,g,name,uid);if(!row)return;row.parentPhone=phone||"";row.family=fd.get("family").trim();row.joinedDate=fd.get("joinedDate");row.joinedAt=Date.parse(row.joinedDate+"T00:00:00+01:00");row.firstMonthPolicy=fd.get("firstMonthPolicy");row.feeAtJoin=g.fee;save(); viewDashboard("students"); notice(row.waiting?"الفوج ممتلئ، أضيف التلميذ إلى الانتظار":"تمت إضافة التلميذ"); });
   bind("#pf", fd => { const studentId=fd.get("studentId"),amount=B.money(fd.get("amount"));if(!amount||!d.students.some(s=>s.id===studentId&&!s.waiting&&!s.inactive))return;
     const period=fd.get("period"),report=B.closed(d,period);
     if(period!==m){const line=report?.students.find(s=>s.id===studentId);if(!line||amount>B.outstanding(d,report,line))return notice("راجع المبلغ المتبقي لهذا التلميذ في الشهر المختار");}
     const currentBalance=report?B.outstanding(d,report,report.students.find(s=>s.id===studentId)):ledger.students.find(s=>s.id===studentId)?.balance||0;
+    if(amount>currentBalance)return notice("مبلغ الدفعة أكبر من المتبقي. الدفع المسبق غير متاح في هذه النسخة.");
     d.payments.push({id:uid(),studentId,amount,period,balanceAfter:Math.max(0,B.subtract(currentBalance,amount)),at:Math.max(Date.now(),(report?.closedAt||0)+1)}); save(); viewDashboard("payments"); notice("تم تسجيل الدفعة");showReceipt(d,d.payments.at(-1)); });
   bind("#af", fd => {
     const st = d.students.find(s=>s.id===fd.get("studentId"));
-    if(!st)return;
-    d.absences.push({id:uid(),studentId:st.id,at:Date.now()}); save();
-    let invalidPhone=false;
-    if (!demo && st.parentPhone) {
-      const phone = st.parentPhone.replace(/\D/g,"").replace(/^0/,"213");
-      const msg = encodeURIComponent(`السلام عليكم، نسجّل غيابًا باسم ${st.name} عن حصة الدعم اليوم. يمكنكم الرد للاستفسار. — فوجنا`);
-      if (/^213[567]\d{8}$/.test(phone)) window.open(`https://wa.me/${phone}?text=${msg}`, "_blank", "noopener,noreferrer");
-      else invalidPhone=true;
-    }
-    viewDashboard("absences"); notice(demo?"سُجّل غياب وهمي، لم تُرسل رسالة":invalidPhone?"سُجّل الغياب. رقم الولي غير صالح.":"سُجّل الغياب");
+    if(!st||readOnly(me()))return;
+    const now=Date.now(),day=B.dateOf(now);
+    if(B.closed(d,day.slice(0,7)))return notice("لا يمكن تعديل شهر مغلق.");
+    if(d.absences.some(a=>a.studentId===st.id&&B.dateOf(a.at)===day))return notice("الغياب اليومي مسجّل من قبل.");
+    if(Object.values(d.sessions||{}).some(a=>a.date===day&&a.groupId===st.groupId&&Object.hasOwn(a.states||{},st.id)))return notice("لهذا التسجيل نداء حصة اليوم. صحّح الغياب من النداء.");
+    d.absences.push({id:uid(),studentId:st.id,at:now});save();
+    viewDashboard("absences");notice(demo?"سُجّل غياب وهمي، لم تُرسل رسالة":"سُجّل الغياب. لم تُرسل رسالة.");
+  });
+  $("#app").querySelectorAll(".undo-daily-absence").forEach(btn=>btn.onclick=()=>{
+   if(readOnly(me()))return;
+   const i=d.absences.findIndex(a=>a.id===btn.dataset.id);
+   if(i<0||B.closed(d,B.month(d.absences[i].at)))return;
+   d.absences.splice(i,1);save();viewDashboard("absences");notice("أُلغي الغياب اليومي.");
   });
   wireWorkflows(tab,d,ro);
   $("#app").querySelectorAll(".agenda-start").forEach(btn=>btn.onclick=()=>openAttendance(btn.dataset.group,btn.dataset.time));
@@ -275,11 +290,13 @@ function downloadCSV(name, rows){
   a.href = URL.createObjectURL(new Blob([csv], {type:"text/csv;charset=utf-8"}));
   a.download = name; a.click(); URL.revokeObjectURL(a.href);
 }
+function guardianPhone(raw){const n=String(raw||"").normalize("NFKC").replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776)).replace(/[+() .-]/g,"").replace(/^00213/,"213").replace(/^0/,"213");return /^213[567]\d{8}$/.test(n)?n:"";}
 function exportCSV(){
-  const d = data();
+  const d=data(), m=FawjnaBooks.month(Date.now()), ledger=FawjnaBooks.ledger(d,m);
+  const amounts=new Map(ledger.students.map(s=>[s.id,s]));
   downloadCSV("fawjna-students.csv", [["التلميذ","الفوج","هاتف الولي","المستحق","المدفوع"],
     ...d.students.map(st => { const g=d.groups.find(g=>g.id===st.groupId);
-      return [st.name, g?.name||"", st.parentPhone||"", g?.fee||0, studentPaid(d,st.id)]; })]);
+      return [st.name, g?.name||"", st.parentPhone||"", amounts.get(st.id)?.charge||0, amounts.get(st.id)?.paid||0]; })]);
 }
 
 document.addEventListener("input",e=>{if(e.target.id==="q")filterStudents(e.target.value);});
